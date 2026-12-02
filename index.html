@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Flow Farm</title>
+  <link rel="stylesheet" href="src/style.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div id="app"></div>
+
+  <div id="crosshair" hidden></div>
+  <div id="hint">Klik layar untuk mulai. WASD jalan, mouse lihat sekitar, Esc keluar.</div>
+  <div id="prompt" hidden></div>
+
+  <div id="lighting">
+    <label>Waktu (pagi → sore)
+      <input id="lightTime" type="range" min="0" max="1" step="0.01" value="0.5">
+    </label>
+  </div>
+
+  <div id="detail" hidden>
+    <div class="detail-panel">
+      <button id="btnBack">← Kembali ke kebun</button>
+      <h2 id="dName"></h2>
+      <p id="dDesc"></p>
+      <h3>Karakteristik</h3>
+      <table id="dTraits"></table>
+      <h3>Nutrition facts</h3>
+      <table id="dNutri"></table>
+      <p id="dSource" class="muted"></p>
+      <h3>Fun facts</h3>
+      <ul id="dFun"></ul>
+    </div>
+    <div class="detail-controls">
+      <button id="btnCut">Potong</button>
+      <span class="muted">Drag untuk memutar, scroll untuk zoom</span>
+    </div>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
