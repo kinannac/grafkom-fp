@@ -30,6 +30,8 @@ export const VARIETIES = [
   {
     id: 'the-blues',
     name: 'The Blues',
+    model: './assets/models/melon_whole.glb',
+    modelCut: './assets/models/melon_cut.glb',
     skin: '#cbdaca',
     skinDark: '#325e2c',
     flesh: '#d9e8a6',
@@ -48,6 +50,8 @@ export const VARIETIES = [
   {
     id: 'dalmatian',
     name: 'Dalmatian',
+    model: './assets/models/melon_dalmatian_whole.glb',
+    modelCut: './assets/models/melon_dalmatian_cut.glb',
     skin: '#e8e2c8',
     skinDark: '#b9b08f',
     flesh: '#f0c896',
@@ -66,6 +70,8 @@ export const VARIETIES = [
   {
     id: 'inthanon',
     name: 'Inthanon',
+    model: './assets/models/melon_inthanon_whole.glb',
+    modelCut: './assets/models/melon_inthanon_cut.glb',
     skin: '#e5a13a',
     skinDark: '#b8741c',
     flesh: '#f79a4a',
@@ -84,6 +90,8 @@ export const VARIETIES = [
   {
     id: 'honey-globe',
     name: 'Honey Globe',
+    model: './assets/models/melon_honey_whole.glb',
+    modelCut: './assets/models/melon_honey_cut.glb',
     skin: '#f2e9b8',
     skinDark: '#cdbf7a',
     flesh: '#d7eb9a',

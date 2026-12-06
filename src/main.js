@@ -1,7 +1,16 @@
 import * as THREE from 'three';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { VARIETIES, NUTRI_LABELS } from './data.js';
+import {
+  createHangingMelon,
+  createDetailMelon,
+  createChefKnife,
+  createCuttingBoard,
+  buildDenseVines,
+} from './models.js';
+import { createSkyDome, buildGreenhouseEnvironment } from './environment.js';
 
 const $ = (id) => document.getElementById(id);
 const hint = $('hint');
@@ -12,361 +21,314 @@ const hudEl = $('lighting');
 const btnCut = $('btnCut');
 const sliderTime = $('lightTime');
 
-const EYE = 1.6;           
-const PLAYER_RADIUS = 0.4; 
-const SPEED = 3.5;         
+const EYE = 1.6;
+const PLAYER_RADIUS = 0.4;
+const SPEED = 3.8;
 
 const FEATURES = {
-  melonDetail: true, 
-  cutMelon: true, 
+  melonDetail: true,
+  cutMelon: true,
 };
 
-// Render
-const renderer = new THREE.WebGLRenderer({ antialias: true });
+// ---------- Renderer & Environment Reflections ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.localClippingEnabled = true;
 $('app').appendChild(renderer.domElement);
 
-// Kamera
+const pmrem = new THREE.PMREMGenerator(renderer);
+const envRT = pmrem.fromScene(new RoomEnvironment(), 0.04);
+pmrem.dispose();
+
+// ---------- Scenes & Cameras ----------
 const gardenScene = new THREE.Scene();
 gardenScene.background = new THREE.Color(0xa8d8ea);
-gardenScene.fog = new THREE.Fog(0xa8d8ea, 30, 90);
+gardenScene.fog = new THREE.FogExp2(0xc4e2ef, 0.0085);
+gardenScene.environment = envRT.texture;
+gardenScene.environmentIntensity = 0.55;
 
 const detailScene = new THREE.Scene();
-detailScene.background = new THREE.Color(0x1d2328);
+detailScene.background = new THREE.Color(0x181e22);
+detailScene.environment = envRT.texture;
+detailScene.environmentIntensity = 0.85;
 
-const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.05, 200);
-camera.position.set(0, EYE, 7); // mulai di depan pintu masuk
+const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.05, 220);
+camera.position.set(0, EYE, 7); // Mulai di luar depan pintu masuk greenhouse
 
 const detailCam = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 50);
-detailCam.position.set(0, 1.2, 4.5);
+detailCam.position.set(0, 1.4, 4.4);
 
 const controls = new PointerLockControls(camera, renderer.domElement);
 const orbit = new OrbitControls(detailCam, renderer.domElement);
 orbit.enableDamping = true;
+orbit.dampingFactor = 0.07;
 orbit.enablePan = false;
-orbit.minDistance = 2;
-orbit.maxDistance = 7;
-orbit.target.set(0, 0, 0);
+orbit.minDistance = 2.2;
+orbit.maxDistance = 6.8;
+orbit.maxPolarAngle = Math.PI * 0.48;
+orbit.target.set(0, 0.1, 0);
 orbit.enabled = false;
 
-// ---------- Helper tekstur ----------
-function canvasTexture(w, h, draw, repeat = 1) {
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  draw(c.getContext('2d'), w, h);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(repeat, repeat);
-  return t;
-}
+// ---------- Sky Dome & Lighting ----------
+const sky = createSkyDome();
+gardenScene.add(sky.dome);
 
-// ---------- Lighting & shading ----------
 const rigs = [];
 
-function createLights(scene) {
-  const hemi = new THREE.HemisphereLight(0xffffff, 0x4a5a3a, 0.9);
-  const sun = new THREE.DirectionalLight(0xfff0d0, 2);
+function createLights(scene, isDetail = false) {
+  const hemi = new THREE.HemisphereLight(0xdff1ff, 0x4f5f3b, isDetail ? 0.65 : 0.85);
+  const sun = new THREE.DirectionalLight(0xfff2d6, isDetail ? 1.85 : 2.2);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   const cam = sun.shadow.camera;
-  cam.left = -25; cam.right = 25; cam.top = 25; cam.bottom = -25;
-  cam.near = 1; cam.far = 120;
+  const extent = isDetail ? 4.5 : 28;
+  cam.left = -extent;
+  cam.right = extent;
+  cam.top = extent;
+  cam.bottom = -extent;
+  cam.near = 1;
+  cam.far = isDetail ? 35 : 120;
   cam.updateProjectionMatrix();
-  sun.shadow.bias = -0.0005;
-  sun.target.position.set(0, 0, -15);
+  sun.shadow.bias = -0.0004;
+  sun.shadow.normalBias = 0.015;
+  sun.target.position.set(0, 0, isDetail ? 0 : -18);
   scene.add(hemi, sun, sun.target);
+
+  if (isDetail) {
+    // Soft cool rim light + warm bounce fill for studio-quality fruit inspection
+    const rim = new THREE.DirectionalLight(0xcbe5ff, 1.15);
+    rim.position.set(-4, 4, -5);
+    const fill = new THREE.DirectionalLight(0xffdfb8, 0.55);
+    fill.position.set(4, 1.5, 3);
+    scene.add(rim, fill);
+  }
+
   return { hemi, sun };
 }
 
-rigs.push(createLights(gardenScene), createLights(detailScene));
+rigs.push(createLights(gardenScene, false), createLights(detailScene, true));
 
-// t: 0 = pagi, 0.5 = siang, 1 = sore
+// t: 0 = pagi (golden hour), 0.5 = siang cerah, 1 = sore hangat
 function applyLighting() {
   const t = Number(sliderTime.value);
-  const k = 1;
   const a = Math.PI * t;
-  for (const r of rigs) {
-    r.sun.position.set(-Math.cos(a) * 20, 3 + Math.sin(a) * 22, -10);
-    r.sun.color.setHSL(0.09, 0.6, 0.6 + 0.3 * Math.sin(a));
-    r.sun.intensity = 2.2 * k * (0.4 + 0.6 * Math.sin(a));
-    r.hemi.intensity = 0.9 * k;
+  const sinA = Math.sin(a);
+  const cosA = Math.cos(a);
+
+  const sunX = -cosA * 26;
+  const sunY = 4 + sinA * 26;
+  const sunZ = -12;
+
+  // Color shifts smoothly from warm golden morning/evening to bright noon sun
+  const warmth = 1 - Math.pow(sinA, 0.7);
+  const sunCol = new THREE.Color().setHSL(
+    THREE.MathUtils.lerp(0.11, 0.06, warmth),
+    THREE.MathUtils.lerp(0.28, 0.78, warmth),
+    THREE.MathUtils.lerp(0.92, 0.68, warmth)
+  );
+  const zenithCol = new THREE.Color().setHSL(
+    THREE.MathUtils.lerp(0.58, 0.62, warmth),
+    THREE.MathUtils.lerp(0.58, 0.42, warmth),
+    THREE.MathUtils.lerp(0.52, 0.28, warmth)
+  );
+  const horizonCol = new THREE.Color().setHSL(
+    THREE.MathUtils.lerp(0.55, 0.08, warmth * 0.85),
+    THREE.MathUtils.lerp(0.45, 0.65, warmth),
+    THREE.MathUtils.lerp(0.82, 0.68, warmth)
+  );
+
+  for (let i = 0; i < rigs.length; i++) {
+    const r = rigs[i];
+    if (i === 0) {
+      r.sun.position.set(sunX, sunY, sunZ);
+      r.sun.color.copy(sunCol);
+      r.sun.intensity = 1.1 + 1.5 * sinA;
+      r.hemi.intensity = 0.55 + 0.45 * sinA;
+    } else {
+      r.sun.position.set(-cosA * 6, 4 + sinA * 6, 5);
+      r.sun.color.copy(sunCol);
+      r.sun.intensity = 1.4 + 0.7 * sinA;
+    }
   }
-  gardenScene.background.setHSL(0.55, 0.5, 0.6 + 0.12 * Math.sin(a) * k * 0.5);
+
+  sky.uniforms.uSunDir.value.set(sunX, sunY, sunZ + 12).normalize();
+  sky.uniforms.uZenithColor.value.copy(zenithCol);
+  sky.uniforms.uHorizonColor.value.copy(horizonCol);
+  sky.uniforms.uSunColor.value.copy(sunCol);
+
+  gardenScene.background.copy(horizonCol);
+  gardenScene.fog.color.copy(horizonCol);
 }
 sliderTime.addEventListener('input', applyLighting);
 
-// ---------- Greenhouse ----------
-const soilTex = canvasTexture(256, 256, (g, w, h) => {
-  g.fillStyle = '#6b4f36';
-  g.fillRect(0, 0, w, h);
-  for (let i = 0; i < 2500; i++) {
-    const v = Math.random();
-    g.fillStyle = `rgba(${40 + v * 60 | 0},${30 + v * 40 | 0},${20 + v * 20 | 0},0.5)`;
-    g.fillRect(Math.random() * w, Math.random() * h, 2, 2);
-  }
-}, 10);
-
-const ground = new THREE.Mesh(
-  new THREE.PlaneGeometry(40, 60),
-  new THREE.MeshStandardMaterial({ map: soilTex, roughness: 1 })
-);
-ground.rotation.x = -Math.PI / 2;
-ground.position.set(0, 0, -15);
-ground.receiveShadow = true;
-gardenScene.add(ground);
-
-const path = new THREE.Mesh(
-  new THREE.PlaneGeometry(2.6, 40),
-  new THREE.MeshStandardMaterial({ color: 0xc9b89a, roughness: 0.9 })
-);
-path.rotation.x = -Math.PI / 2;
-path.position.set(0, 0.01, -20);
-path.receiveShadow = true;
-gardenScene.add(path);
-
-// Atap & dinding plastik (prisma segitiga yang diekstrusi)
-const W = 12, H = 4.5, L = 40;
-const shape = new THREE.Shape();
-shape.moveTo(-W, 0);
-shape.lineTo(W, 0);
-shape.lineTo(0, H);
-shape.closePath();
-const roofGeo = new THREE.ExtrudeGeometry(shape, { depth: L, bevelEnabled: false });
-roofGeo.translate(0, 0, -L); // z: -40 .. 0, pintu masuk di z = 0
-const plastic = new THREE.MeshStandardMaterial({
-  color: 0xffffff, transparent: true, opacity: 0.25, roughness: 0.15,
-  side: THREE.DoubleSide, depthWrite: false,
-});
-gardenScene.add(new THREE.Mesh(roofGeo, plastic));
-
-// Rangka (rib) greenhouse
-const ribMat = new THREE.LineBasicMaterial({ color: 0x2f5d2f });
-for (let z = -L; z <= 0; z += 4) {
-  const pts = [
-    new THREE.Vector3(-W, 0, z),
-    new THREE.Vector3(0, H, z),
-    new THREE.Vector3(W, 0, z),
-  ];
-  gardenScene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), ribMat));
-}
-
-// Papan nama di atas pintu masuk
-const signTex = canvasTexture(768, 384, (g, w, h) => {
-  g.fillStyle = '#ffffff';
-  g.fillRect(0, 0, w, h);
-  g.fillStyle = '#1b5e20';
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.font = 'bold 110px system-ui, sans-serif';
-  g.fillText('Flow Farm', w / 2, h / 2 - 40);
-  g.font = '44px system-ui, sans-serif';
-  g.fillStyle = '#555';
-  //g.fillText('Pop Up Melon', w / 2, h / 2 + 90);
-});
-const sign = new THREE.Mesh(
-  new THREE.PlaneGeometry(3, 1.5),
-  new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.6 })
-);
-sign.position.set(0, 3.3, 0.08);
-gardenScene.add(sign);
-
-// Baris tanaman
+// ---------- Greenhouse Environment & Dense Orderly Melon Rows ----------
 const ROW_X = [-7.5, -2.5, 2.5, 7.5];
-const SLOT_Z = Array.from({ length: 9 }, (_, i) => -4 - i * 3.6);
-const colliders = [];
-const melons = [];
+const VINE_COUNT_PER_ROW = 40;
+const VINE_Z = Array.from(
+  { length: VINE_COUNT_PER_ROW },
+  (_, i) => -3.8 - i * (33.4 / (VINE_COUNT_PER_ROW - 1))
+);
 
-const bedMat = new THREE.MeshStandardMaterial({ color: 0x1f1f1f, roughness: 0.9 });
-const leafMat = new THREE.MeshStandardMaterial({ color: 0x3f7d32, roughness: 0.8, side: THREE.DoubleSide });
-const stakeMat = new THREE.MeshStandardMaterial({ color: 0xcfd8dc, metalness: 0.6, roughness: 0.4 });
+const { colliders } = buildGreenhouseEnvironment(gardenScene, ROW_X);
 
-const leafGeo = (() => {
-  const s = new THREE.Shape();
-  for (let i = 0; i <= 64; i++) {
-    const t = (i / 64) * Math.PI * 2;
-    const r = 0.17 * (1 + 0.28 * Math.cos(5 * t));
-    const px = Math.cos(t) * r + 0.17; // geser supaya pangkal ada di origin
-    const py = Math.sin(t) * r;
-    if (i === 0) s.moveTo(px, py); else s.lineTo(px, py);
-  }
-  return new THREE.ShapeGeometry(s);
-})();
+const melonGroups = []; // raycast targets (parent groups so GLB multi-mesh works)
+const melonEntries = []; // { group, variety, scale }
 
-// Satu tanaman
-function makeVine() {
-  const group = new THREE.Group();
+const slingMat = new THREE.MeshStandardMaterial({ color: 0xdedad0, roughness: 0.9 });
+const lateralStemMat = new THREE.MeshStandardMaterial({ color: 0x4b772e, roughness: 0.82 });
+const vinePlacements = [];
 
-  const vine = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 2.5, 6), leafMat);
-  vine.position.set(0, 1.25, 0);
-  group.add(vine);
+function addHangingMelonSlot(v, rowIdx, vineX, wireX, melonX, melonY, z, radius, rotY) {
+  const { group: melonGroup } = createHangingMelon(v, radius);
+  melonGroup.position.set(melonX, melonY, z);
+  melonGroup.rotation.y = rotY;
 
-  for (let y = 0.4; y <= 2.5; y += 0.2 + Math.random() * 0.05) {
-    const leaf = new THREE.Mesh(leafGeo, leafMat);
-    leaf.scale.setScalar(0.8 + Math.random() * 0.5);
-    leaf.rotation.set(-0.9 - Math.random() * 0.4, Math.random() * Math.PI * 2, 0, 'YXZ');
-    leaf.position.set(0, y, 0);
-    leaf.castShadow = true;
-    group.add(leaf);
-  }
-  return group;
-}
+  const stemTopY = melonY + radius * 1.12;
+  const pTop = new THREE.Vector3(wireX, 2.68, z);
+  const pMelon = new THREE.Vector3(melonX, stemTopY, z);
+  const slingDir = new THREE.Vector3().subVectors(pTop, pMelon);
+  const sling = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.0035, 0.0035, slingDir.length(), 5),
+    slingMat
+  );
+  sling.position.addVectors(pMelon, pTop).multiplyScalar(0.5);
+  sling.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), slingDir.normalize());
 
-const texCache = {};
-function getMelonTexture(v) {
-  if (texCache[v.id]) return texCache[v.id];
-  texCache[v.id] = canvasTexture(512, 256, (g, w, h) => {
-    const grad = g.createLinearGradient(0, 0, 0, h);
-    grad.addColorStop(0, v.skin);
-    grad.addColorStop(1, v.skinDark);
-    g.fillStyle = grad;
-    g.fillRect(0, 0, w, h);
-    if (v.pattern === 'net') {
-      g.strokeStyle = 'rgba(110,85,50,0.5)';
-      g.lineWidth = 2;
-      for (let x = -h; x < w + h; x += 24) {
-        g.beginPath();
-        g.moveTo(x, 0); g.lineTo(x + h, h);
-        g.moveTo(x + h, 0); g.lineTo(x, h);
-        g.stroke();
-      }
-    }
-    if (v.pattern === 'spots') {
-      for (let i = 0; i < 160; i++) {
-        g.fillStyle = `rgba(35,70,35,${0.55 + Math.random() * 0.35})`;
-        g.beginPath();
-        g.ellipse(Math.random() * w, Math.random() * h, 3 + Math.random() * 9, 2 + Math.random() * 6, 0, 0, Math.PI * 2);
-        g.fill();
-      }
-    }
-  });
-  return texCache[v.id];
-}
+  const pVine = new THREE.Vector3(vineX, melonY + radius * 1.5, z);
+  const branchDir = new THREE.Vector3().subVectors(pMelon, pVine);
+  const branch = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.007, 0.009, branchDir.length(), 6),
+    lateralStemMat
+  );
+  branch.position.addVectors(pVine, pMelon).multiplyScalar(0.5);
+  branch.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), branchDir.normalize());
 
-const melonMatCache = {};
-function getMelonMaterial(v) {
-  if (!melonMatCache[v.id]) {
-    melonMatCache[v.id] = new THREE.MeshStandardMaterial({ map: getMelonTexture(v), roughness: 0.55 });
-  }
-  return melonMatCache[v.id];
+  melonGroup.userData.variety = rowIdx;
+  melonGroup.userData.entryIndex = melonGroups.length;
+
+  gardenScene.add(melonGroup, sling, branch);
+  melonGroups.push(melonGroup);
+  melonEntries.push({ group: melonGroup, variety: rowIdx, scale: 1 });
 }
 
 ROW_X.forEach((x, rowIdx) => {
   const v = VARIETIES[rowIdx];
 
-  const bed = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.5, 34), bedMat);
-  bed.position.set(x, 0.25, -20.5);
-  bed.castShadow = true;
-  bed.receiveShadow = true;
-  gardenScene.add(bed);
-  colliders.push(new THREE.Box3(
-    new THREE.Vector3(x - 0.6, 0, -37.5),
-    new THREE.Vector3(x + 0.6, 1, -3.5)
-  ));
+  VINE_Z.forEach((z, i) => {
+    // Staggered twin-row aligned neatly over the dual drip pipes & overhead trellis wires
+    const side = i % 2 === 0 ? -1 : 1;
+    const vineX = x + side * 0.2;
+    const wireX = x + side * 0.2;
+    const melonX = x + side * 0.34;
 
-  SLOT_Z.forEach((z, i) => {
-    const side = i % 2 ? 1 : -1;
+    vinePlacements.push({
+      x: vineX,
+      z,
+      yaw: (rowIdx * 1.7 + i * 2.1) % (Math.PI * 2),
+      scaleY: 0.96 + ((i + rowIdx) % 3) * 0.03,
+    });
 
-    const stake = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.4, 6), stakeMat);
-    stake.position.set(x, 1.2, z);
-    stake.castShadow = true;
+    // 1 main melon on every vine (40 per row)
+    const melonY = 0.88 + ((i + rowIdx) % 3) * 0.1;
+    addHangingMelonSlot(
+      v,
+      rowIdx,
+      vineX,
+      wireX,
+      melonX,
+      melonY,
+      z,
+      0.22,
+      (rowIdx * 1.3 + i * 0.8) % (Math.PI * 2)
+    );
 
-    const plant = makeVine();
-    plant.position.set(x + side * 0.2, 0, z);
-
-    const melon = new THREE.Mesh(new THREE.SphereGeometry(0.22, 32, 24), getMelonMaterial(v));
-    melon.position.set(x - side * 0.3, 0.95, z);
-    melon.castShadow = true;
-    melon.userData.variety = rowIdx;
-
-    gardenScene.add(stake, plant, melon);
-    melons.push(melon);
+    // Additional upper melon on every 3rd vine (+14 per row = 54 melons/row, 216 total)
+    if (i % 3 === 0) {
+      const upperY = 1.5 + ((i + rowIdx) % 2) * 0.1;
+      addHangingMelonSlot(
+        v,
+        rowIdx,
+        vineX,
+        wireX,
+        x + side * 0.32,
+        upperY,
+        z + 0.08,
+        0.19,
+        (rowIdx * 2.1 + i * 1.2) % (Math.PI * 2)
+      );
+    }
   });
 });
 
-// Detailing
-const detailRig = rigs[1];
-const dGround = new THREE.Mesh(
-  new THREE.CircleGeometry(4, 64),
-  new THREE.MeshStandardMaterial({ color: 0x2b3238, roughness: 1 })
-);
-dGround.rotation.x = -Math.PI / 2;
-dGround.position.y = -1.05;
-dGround.receiveShadow = true;
-detailScene.add(dGround);
+buildDenseVines(gardenScene, vinePlacements);
 
-const knife = new THREE.Mesh(
-  new THREE.BoxGeometry(3.2, 0.02, 0.3),
-  new THREE.MeshStandardMaterial({ color: 0xdde3e8, metalness: 0.9, roughness: 0.2 })
+// ---------- Detail Inspection Scene ----------
+const dTable = new THREE.Mesh(
+  new THREE.CylinderGeometry(5.5, 5.5, 0.2, 64),
+  new THREE.MeshStandardMaterial({ color: 0x262c31, roughness: 0.85, metalness: 0.08 })
 );
+dTable.position.y = -1.32;
+dTable.receiveShadow = true;
+detailScene.add(dTable);
+
+const cuttingBoard = createCuttingBoard();
+cuttingBoard.position.y = -1.2;
+detailScene.add(cuttingBoard);
+
+const knife = createChefKnife();
 knife.visible = false;
 detailScene.add(knife);
 
-let melonRoot = null, wholeMesh = null, halfTop = null, halfBot = null;
-
-function makeHalf(isTop, skinMat, fleshMat, seedMat) {
-  const g = new THREE.Group();
-  const start = isTop ? 0 : Math.PI / 2;
-  const skin = new THREE.Mesh(
-    new THREE.SphereGeometry(1, 96, 64, 0, Math.PI * 2, start, Math.PI / 2), skinMat
-  );
-  const flesh = new THREE.Mesh(
-    new THREE.SphereGeometry(0.9, 96, 64, 0, Math.PI * 2, start, Math.PI / 2), fleshMat
-  );
-  const cut = new THREE.Mesh(new THREE.CircleGeometry(0.9, 96), fleshMat);
-  cut.rotation.x = isTop ? Math.PI / 2 : -Math.PI / 2;
-  g.add(skin, flesh, cut);
-
-  // biji di bidang potong
-  for (let i = 0; i < 12; i++) {
-    const a = Math.random() * Math.PI * 2;
-    const r = Math.random() * 0.55;
-    const seed = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), seedMat);
-    seed.scale.set(1, 0.6, 1.4);
-    seed.position.set(Math.cos(a) * r, isTop ? -0.03 : 0.03, Math.sin(a) * r);
-    g.add(seed);
-  }
-  return g;
-}
+let melonRoot = null;
+let wholeMesh = null;
+let halfRight = null;
+let halfLeft = null;
+let activeRightClip = null;
+let activeLeftClip = null;
 
 function buildDetailMelon(v) {
   if (melonRoot) detailScene.remove(melonRoot);
-  melonRoot = new THREE.Group();
+  activeRightClip = null;
+  activeLeftClip = null;
+  const built = createDetailMelon(v, (ready) => {
+    wholeMesh = ready.wholeMesh;
+    halfRight = ready.halfRight;
+    halfLeft = ready.halfLeft;
+    activeRightClip = ready.rightClipPlane;
+    activeLeftClip = ready.leftClipPlane;
+    cuttingBoard.position.y = ready.bottomY - 0.15;
+    dTable.position.y = cuttingBoard.position.y - 0.13;
+    const isSplitState = cutMode === 'splitting' || cutMode === 'split' || cutMode === 'joining';
+    setHalves(isSplitState);
+  });
+  melonRoot = built.root;
+  wholeMesh = built.wholeMesh;
+  halfRight = built.halfRight;
+  halfLeft = built.halfLeft;
+  // Snap cutting board top surface flush under melon's bottom pole
+  cuttingBoard.position.y = built.bottomY - 0.15;
+  dTable.position.y = cuttingBoard.position.y - 0.13;
   detailScene.add(melonRoot);
-
-  const skinMat = new THREE.MeshStandardMaterial({ map: getMelonTexture(v), roughness: 0.55, side: THREE.DoubleSide });
-  const fleshMat = new THREE.MeshStandardMaterial({ color: v.flesh, roughness: 0.35, side: THREE.DoubleSide });
-  const seedMat = new THREE.MeshStandardMaterial({ color: 0x2a1d10, roughness: 0.5 });
-
-  wholeMesh = new THREE.Mesh(new THREE.SphereGeometry(1, 96, 64), skinMat);
-  wholeMesh.castShadow = true;
-  wholeMesh.receiveShadow = true;
-  melonRoot.add(wholeMesh);
-
-  halfTop = makeHalf(true, skinMat, fleshMat, seedMat);
-  halfBot = makeHalf(false, skinMat, fleshMat, seedMat);
-  halfTop.visible = false;
-  halfBot.visible = false;
-  melonRoot.add(halfTop, halfBot);
 }
 
 let detailOpen = false;
 let cutMode = 'whole'; // whole | cutting | splitting | split | joining
 let knifeT = 0;
 let sep = 0;
-const SPLIT_DIST = 0.45;
+const SPLIT_DIST = 0.68;
+const OPEN_ANGLE = 0.42;
 
 function setHalves(show) {
-  if (!wholeMesh || !halfTop || !halfBot) return; // belum ada model melon
+  if (!wholeMesh || !halfRight || !halfLeft) return;
   wholeMesh.visible = !show;
-  halfTop.visible = show;
-  halfBot.visible = show;
+  halfRight.visible = show;
+  halfLeft.visible = show;
 }
 
 function resetCut() {
@@ -374,7 +336,16 @@ function resetCut() {
   knifeT = 0;
   sep = 0;
   knife.visible = false;
+  knife.rotation.z = 0;
   setHalves(false);
+  if (halfRight) {
+    halfRight.position.set(0, 0, 0);
+    halfRight.rotation.set(0, 0, 0);
+  }
+  if (halfLeft) {
+    halfLeft.position.set(0, 0, 0);
+    halfLeft.rotation.set(0, 0, 0);
+  }
   btnCut.textContent = 'Potong';
 }
 
@@ -382,9 +353,11 @@ function fillPanel(v) {
   $('dName').textContent = v.name;
   $('dDesc').textContent = v.desc;
   $('dTraits').innerHTML = Object.entries(v.traits)
-    .map(([k, val]) => `<tr><th>${k}</th><td>${val}</td></tr>`).join('');
+    .map(([k, val]) => `<tr><th>${k}</th><td>${val}</td></tr>`)
+    .join('');
   $('dNutri').innerHTML = Object.entries(NUTRI_LABELS)
-    .map(([key, label]) => `<tr><th>${label}</th><td>${v.nutrition[key]}</td></tr>`).join('');
+    .map(([key, label]) => `<tr><th>${label}</th><td>${v.nutrition[key]}</td></tr>`)
+    .join('');
   $('dSource').textContent = `${v.nutrition.basis}. ${v.nutrition.source}`;
   $('dFun').innerHTML = v.funFacts.map((f) => `<li>${f}</li>`).join('');
 }
@@ -397,8 +370,8 @@ function openDetail(index) {
   detailOpen = true;
   controls.unlock();
   orbit.enabled = true;
-  orbit.target.set(0, 0, 0);
-  detailCam.position.set(0, 1.2, 4.5);
+  orbit.target.set(0, 0.2, 0);
+  detailCam.position.set(0, 1.55, 4.9);
   orbit.update();
   detailEl.hidden = false;
   hudEl.hidden = false;
@@ -428,43 +401,74 @@ btnCut.addEventListener('click', () => {
   }
 });
 
+const _clipNormal = new THREE.Vector3();
+const _clipPos = new THREE.Vector3();
+
 function updateDetail(dt) {
   if (cutMode === 'cutting') {
-    knifeT = Math.min(knifeT + dt * 0.6, 1);
-    knife.position.set(0, 0, THREE.MathUtils.lerp(2.2, -2.2, knifeT));
+    knifeT = Math.min(knifeT + dt * 0.9, 1);
+    const ease = 1 - Math.pow(1 - knifeT, 2);
+    // Vertical downward slicing pass along x = 0 plane
+    knife.position.set(
+      0,
+      THREE.MathUtils.lerp(2.45, -0.75, ease),
+      THREE.MathUtils.lerp(0.95, 0.15, ease)
+    );
+    knife.rotation.z = THREE.MathUtils.lerp(-0.24, 0.05, ease);
     if (knifeT >= 1) {
       knife.visible = false;
       cutMode = 'splitting';
       setHalves(true);
     }
   } else if (cutMode === 'splitting') {
-    sep = Math.min(sep + dt * 0.8, SPLIT_DIST);
+    sep = Math.min(sep + dt * 1.0, SPLIT_DIST);
     if (sep >= SPLIT_DIST) {
       cutMode = 'split';
       btnCut.textContent = 'Satukan';
     }
   } else if (cutMode === 'joining') {
-    sep = Math.max(sep - dt * 0.8, 0);
+    sep = Math.max(sep - dt * 1.0, 0);
     if (sep <= 0) {
       cutMode = 'whole';
       setHalves(false);
       btnCut.textContent = 'Potong';
     }
   }
-  if (halfTop) {
-    halfTop.position.y = sep;
-    halfBot.position.y = -sep;
+
+  if (halfRight && halfLeft) {
+    const tNorm = sep / SPLIT_DIST;
+    const smooth = tNorm * tNorm * (3 - 2 * tNorm);
+    // Split vertically left/right on the cutting board and angle cut faces toward viewer
+    halfRight.position.set(smooth * SPLIT_DIST, 0, 0);
+    halfRight.rotation.y = smooth * OPEN_ANGLE;
+    halfLeft.position.set(-smooth * SPLIT_DIST, 0, 0);
+    halfLeft.rotation.y = -smooth * OPEN_ANGLE;
+
+    if (activeRightClip) {
+      halfRight.updateMatrixWorld(true);
+      _clipNormal.set(1, 0, 0).applyQuaternion(halfRight.quaternion);
+      _clipPos.setFromMatrixPosition(halfRight.matrixWorld);
+      activeRightClip.setFromNormalAndCoplanarPoint(_clipNormal, _clipPos);
+    }
+    if (activeLeftClip) {
+      halfLeft.updateMatrixWorld(true);
+      _clipNormal.set(-1, 0, 0).applyQuaternion(halfLeft.quaternion);
+      _clipPos.setFromMatrixPosition(halfLeft.matrixWorld);
+      activeLeftClip.setFromNormalAndCoplanarPoint(_clipNormal, _clipPos);
+    }
   }
   orbit.update();
 }
 
-// Input
+// ---------- Input & Navigation ----------
 const keys = {};
 addEventListener('keydown', (e) => {
   keys[e.code] = true;
   if (e.code === 'Escape' && detailOpen) closeDetail();
 });
-addEventListener('keyup', (e) => { keys[e.code] = false; });
+addEventListener('keyup', (e) => {
+  keys[e.code] = false;
+});
 
 controls.addEventListener('lock', () => {
   hint.hidden = true;
@@ -487,12 +491,19 @@ renderer.domElement.addEventListener('click', () => {
   if (FEATURES.melonDetail && hovered) openDetail(hovered.userData.variety);
 });
 
-// Gerakan
 function canStand(x, z) {
-  if (Math.abs(x) > 10.5 || z < -38.5 || z > 9.5) return false;
+  if (Math.abs(x) > 10.5 || z < -39.0 || z > 9.5) return false;
+
+  // Front greenhouse wall at z = 0: allow passage only through center doorway (|x| <= 1.2)
+  if (z >= -0.35 && z <= 0.35 && Math.abs(x) > 1.2) return false;
+
   for (const b of colliders) {
-    if (x > b.min.x - PLAYER_RADIUS && x < b.max.x + PLAYER_RADIUS &&
-        z > b.min.z - PLAYER_RADIUS && z < b.max.z + PLAYER_RADIUS) {
+    if (
+      x > b.min.x - PLAYER_RADIUS &&
+      x < b.max.x + PLAYER_RADIUS &&
+      z > b.min.z - PLAYER_RADIUS &&
+      z < b.max.z + PLAYER_RADIUS
+    ) {
       return false;
     }
   }
@@ -516,29 +527,40 @@ function updateMovement(dt) {
   move.normalize().multiplyScalar(SPEED * dt);
 
   const p = camera.position;
-  // sumbu X dan Z dicek terpisah supaya pengguna bisa meluncur di sisi objek
   if (canStand(p.x + move.x, p.z)) p.x += move.x;
   if (canStand(p.x, p.z + move.z)) p.z += move.z;
   p.y = EYE;
 }
 
-// Hover melon
+// ---------- Melon Raycast & Smooth Hover ----------
 const raycaster = new THREE.Raycaster();
 const screenCenter = new THREE.Vector2(0, 0);
 let hovered = null;
 
-function updateHover() {
+function updateHover(dt) {
   raycaster.far = 5;
   raycaster.setFromCamera(screenCenter, camera);
-  const hit = raycaster.intersectObjects(melons, false)[0];
-  hovered = hit ? hit.object : null;
-  for (const m of melons) m.scale.setScalar(m === hovered ? 1.2 : 1);
+  const hit = raycaster.intersectObjects(melonGroups, true)[0];
+  let hitGroup = hit ? hit.object : null;
+  while (hitGroup && hitGroup.userData.entryIndex === undefined) {
+    hitGroup = hitGroup.parent;
+  }
+  hovered = hitGroup;
+
+  const hoverIdx = hovered ? hovered.userData.entryIndex : -1;
+  for (let i = 0; i < melonEntries.length; i++) {
+    const entry = melonEntries[i];
+    const target = i === hoverIdx ? 1.16 : 1.0;
+    entry.scale = THREE.MathUtils.lerp(entry.scale, target, Math.min(1, dt * 12));
+    entry.group.scale.setScalar(entry.scale);
+  }
+
   const show = FEATURES.melonDetail && controls.isLocked && !!hovered;
   prompt.hidden = !show;
   if (show) prompt.textContent = `Klik untuk lihat ${VARIETIES[hovered.userData.variety].name}`;
 }
 
-// Resize
+// ---------- Resize & Main Loop ----------
 addEventListener('resize', () => {
   const aspect = window.innerWidth / window.innerHeight;
   camera.aspect = aspect;
@@ -549,14 +571,19 @@ addEventListener('resize', () => {
 });
 
 const clock = new THREE.Clock();
+let elapsed = 0;
+
 function animate() {
   const dt = Math.min(clock.getDelta(), 0.05);
+  elapsed += dt;
+  sky.uniforms.uTime.value = elapsed;
+
   if (detailOpen) {
     updateDetail(dt);
     renderer.render(detailScene, detailCam);
   } else {
     updateMovement(dt);
-    updateHover();
+    updateHover(dt);
     renderer.render(gardenScene, camera);
   }
   requestAnimationFrame(animate);
