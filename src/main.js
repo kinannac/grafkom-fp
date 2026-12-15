@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { VARIETIES, BRIX_SCALE } from './data.js';
+import { VARIETIES, BRIX_SCALE, NOMOR_WA } from './data.js';
 import {
   createHangingMelon,
   createDetailMelon,
@@ -357,6 +357,19 @@ function brixCategory(min, max) {
   return 'Sangat manis';
 }
 
+function teksturCategory(min, max) {
+  const mid = (min + max) / 2;
+  if (mid < 35) return 'Lembut & juicy';
+  if (mid < 55) return 'Lembut, agak renyah';
+  if (mid < 75) return 'Renyah seimbang';
+  return 'Sangat renyah';
+}
+
+function linkWA(v) {
+  const pesan = `Halo, saya tertarik memesan melon ${v.name} (${v.harga}). Apakah stoknya tersedia?`;
+  return `https://wa.me/${NOMOR_WA}?text=${encodeURIComponent(pesan)}`;
+}
+
 function fillPanel(v) {
   $('dName').textContent = v.name;
   $('dTraits').innerHTML = [
@@ -373,6 +386,18 @@ function fillPanel(v) {
   const rangeEl = $('dBrixRange');
   rangeEl.style.left = `${((brixMin - BRIX_SCALE.min) / span) * 100}%`;
   rangeEl.style.width = `${((brixMax - brixMin) / span) * 100}%`;
+
+  const [tMin, tMax] = v.tekstur;
+  $('dTeksturText').textContent = teksturCategory(tMin, tMax);
+  const tRange = $('dTeksturRange');
+  tRange.style.left = `${tMin}%`;
+  tRange.style.width = `${tMax - tMin}%`;
+
+  $('btnWA').href = linkWA(v);
+
+  $('oName').textContent = v.name;
+  $('oHarga').textContent = v.harga;
+
 }
 
 function openDetail(index) {

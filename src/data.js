@@ -1,4 +1,5 @@
 export const BRIX_SCALE = { min: 10, max: 20 };
+export const NOMOR_WA = '6285728820204'; 
 
 export const VARIETIES = [
   {
@@ -14,7 +15,8 @@ export const VARIETIES = [
     warnaDaging: 'Oranye',
     bobot: '1,5–2,5 kg per buah',
     brix: [13, 15],
-    harga: 'Rp30.000–40.000/kg',
+    tekstur: [40, 60],
+    harga: 'Rp30.000 - Rp40.000/kg',
   },
   {
     id: 'dalmatian',
@@ -27,9 +29,10 @@ export const VARIETIES = [
     pattern: 'spots',
     warnaKulit: 'Krem keputihan dengan bercak hijau',
     warnaDaging: 'Putih kehijauan pucat',
-    bobot: '1–2 kg per buah',
+    bobot: '2–3 kg per buah',
     brix: [13, 16],
-    harga: 'Rp30.000–40.000/kg',
+    tekstur: [60, 80],
+    harga: 'Rp25.000 - Rp35.000/kg',
   },
   {
     id: 'inthanon',
@@ -42,9 +45,10 @@ export const VARIETIES = [
     pattern: 'smooth',
     warnaKulit: 'Kuning-oranye, berjaring tipis',
     warnaDaging: 'Hijau muda kekuningan',
-    bobot: '1,5–2,2 kg per buah',
+    bobot: '2–3 kg per buah',
     brix: [15, 18],
-    harga: 'Rp25.000–35.000/kg',
+    tekstur: [70, 90],
+    harga: 'Rp30.000 - Rp40.000/kg',
   },
   {
     id: 'honey-globe',
@@ -59,6 +63,7 @@ export const VARIETIES = [
     warnaDaging: 'Hijau muda pucat',
     bobot: '1,5–2,5 kg per buah',
     brix: [15, 18],
-    harga: 'Rp25.000–35.000/kg',
+    tekstur: [55, 75],
+    harga: 'Rp25.000 - Rp35.000/kg',
   },
 ];

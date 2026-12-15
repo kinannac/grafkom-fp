@@ -114,6 +114,53 @@ body {
 }
 .brix-ticks { display: flex; justify-content: space-between; margin-top: 5px; font-size: 11px; color: #5f6c62; }
 
+.tekstur-track {
+  background: linear-gradient(90deg, #f3e3a1, #c9d98a, #7fb069);
+}
+
+.btn-wa {
+  display: block;
+  margin-top: 18px;
+  padding: 12px 16px;
+  text-align: center;
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 700;
+  color: #fff;
+  background: #25d366;
+  border-radius: 10px;
+  transition: background 0.15s ease, transform 0.1s ease;
+}
+.btn-wa:hover { background: #1ebe5b; }
+.btn-wa:active { transform: scale(0.98); }
+
+.order-card {
+  pointer-events: auto;
+  position: absolute;
+  right: 24px;
+  top: 24px;
+  width: 300px;
+  padding: 22px;
+  background: rgba(252, 253, 250, 0.94);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: 18px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+}
+.order-label { margin: 0 0 4px; font-size: 13px; color: #5f6c62; }
+.order-name { margin: 0; font-size: 22px; font-weight: 700; color: #163b1c; }
+.order-price { margin: 6px 0 16px; font-size: 20px; font-weight: 800; color: #2e7d32; }
+.order-note { margin: 10px 0 0; font-size: 12px; text-align: center; color: #5f6c62; }
+
+.btn-wa-big {
+  margin-top: 0;
+  padding: 18px 16px;
+  font-size: 17px;
+  border-radius: 14px;
+  box-shadow: 0 8px 20px rgba(37, 211, 102, 0.35);
+}
+
 .detail-controls {
   pointer-events: auto;
   position: absolute;
