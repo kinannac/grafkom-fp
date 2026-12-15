@@ -85,10 +85,10 @@ grafkom-fp/
 
 | No | Nama Lengkap | NRP | Kontribusi Utama |
 | :--- | :--- | :--- | :--- |
-| **1** | *Yasmina Fitri Azizah* | *5025241039* | ** |
-| **2** | *Salwa Nadia Maharani* | *5025241041* | ** |
-| **3** | *Naura Rossa Azalia* | *5025241042* | ** |
-| **4** | *Kinanti Ayu Caesandria* | *5025241047* | ** |
+| **1** | *Yasmina Fitri Azizah* | *5025241039* | *Merancang *overlay* UI 2D (karakteristik varietas, *nutrition facts*), serta penyusunan laporan dan materi presentasi.* |
+| **2** | *Salwa Nadia Maharani* | *5025241041* | *Mengembangkan logika *Raycasting* (klik buah), navigasi kamera (*Orbit / First-Person*), dan kontrol pisau virtual (gerakan memotong).* |
+| **3** | *Naura Rossa Azalia* | *5025241042* | *Melakukan *setup* Three.js/WebGL, pencahayaan kebun, pencahayaan *outdoor*, animasi kamera (*fly-to / close-up*), dan *render loop*.* |
+| **4** | *Kinanti Ayu Caesandria* | *5025241047* | *Mengelola model 3D (kebun, varietas melon, pisau), *texture mapping* (daging & kulit buah), serta visual animasi pembelahan melon.* |
 
 ---
 
