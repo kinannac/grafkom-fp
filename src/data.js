@@ -78,11 +78,11 @@ export const VARIETIES = [
     pattern: 'smooth',
     desc: 'TODO: deskripsi Inthanon.',
     traits: {
-      Asal: 'TODO',
       Kulit: 'Kuning-oranye, jaring tipis',
       Daging: 'Oranye',
       Brix: 'TODO',
       'Umur panen': 'TODO',
+      'Kisaran Harga': 'TODO',
     },
     nutrition: NUTRI_CANTALOUPE,
     funFacts: GENERIC_FUN,
