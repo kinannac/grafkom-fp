@@ -96,8 +96,23 @@ body {
   color: #2e5d34;
 }
 .detail-panel p { margin: 0 0 10px; line-height: 1.5; font-size: 14px; }
-.detail-panel ul { margin: 6px 0 0; padding-left: 18px; line-height: 1.5; font-size: 13.5px; }
-.detail-panel li { margin-bottom: 6px; }
+.detail-panel .brix-value { font-weight: 700; color: #163b1c; margin-bottom: 8px; }
+.brix-scale { margin: 4px 0 10px; }
+.brix-track {
+  position: relative;
+  height: 10px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #e3edc9, #a9c97e, #5da24a, #2e7d32);
+}
+.brix-range {
+  position: absolute;
+  top: -3px;
+  height: 16px;
+  border: 2px solid #163b1c;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.45);
+}
+.brix-ticks { display: flex; justify-content: space-between; margin-top: 5px; font-size: 11px; color: #5f6c62; }
 
 .detail-controls {
   pointer-events: auto;

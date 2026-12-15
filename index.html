@@ -31,14 +31,15 @@
     <div class="detail-panel">
       <button id="btnBack">← Kembali ke kebun</button>
       <h2 id="dName"></h2>
-      <p id="dDesc"></p>
-      <h3>Karakteristik</h3>
       <table id="dTraits"></table>
-      <h3>Nutrition facts</h3>
-      <table id="dNutri"></table>
-      <p id="dSource" class="muted"></p>
-      <h3>Fun facts</h3>
-      <ul id="dFun"></ul>
+      <h3>Tingkat kemanisan (Brix)</h3>
+      <p id="dBrixText" class="brix-value"></p>
+      <div class="brix-scale" aria-hidden="true">
+        <div class="brix-track"><div id="dBrixRange" class="brix-range"></div></div>
+        <div class="brix-ticks"><span>10°</span><span>12°</span><span>14°</span><span>16°</span><span>18°</span><span>20°</span></div>
+      </div>
+      <p class="muted">°Brix menunjukkan kadar gula buah: semakin ke kanan pada skala, semakin manis. Blok pada skala adalah kisaran tipikal varietas ini.</p>
+      <p class="muted">Bobot dan harga merupakan kisaran umum pasaran Indonesia dan dapat berbeda menurut daerah serta kanal penjualan.</p>
     </div>
     <div class="detail-controls">
       <button id="btnCut">Potong</button>

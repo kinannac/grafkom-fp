@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { VARIETIES, NUTRI_LABELS } from './data.js';
+import { VARIETIES, BRIX_SCALE } from './data.js';
 import {
   createHangingMelon,
   createDetailMelon,
@@ -349,17 +349,30 @@ function resetCut() {
   btnCut.textContent = 'Potong';
 }
 
+function brixCategory(min, max) {
+  const mid = (min + max) / 2;
+  if (mid < 12) return 'Rendah';
+  if (mid < 14) return 'Sedang';
+  if (mid < 16) return 'Manis';
+  return 'Sangat manis';
+}
+
 function fillPanel(v) {
   $('dName').textContent = v.name;
-  $('dDesc').textContent = v.desc;
-  $('dTraits').innerHTML = Object.entries(v.traits)
+  $('dTraits').innerHTML = [
+    ['Warna kulit', v.warnaKulit],
+    ['Warna daging', v.warnaDaging],
+    ['Bobot per buah', v.bobot],
+    ['Harga pasaran', v.harga],
+  ]
     .map(([k, val]) => `<tr><th>${k}</th><td>${val}</td></tr>`)
     .join('');
-  $('dNutri').innerHTML = Object.entries(NUTRI_LABELS)
-    .map(([key, label]) => `<tr><th>${label}</th><td>${v.nutrition[key]}</td></tr>`)
-    .join('');
-  $('dSource').textContent = `${v.nutrition.basis}. ${v.nutrition.source}`;
-  $('dFun').innerHTML = v.funFacts.map((f) => `<li>${f}</li>`).join('');
+  const [brixMin, brixMax] = v.brix;
+  $('dBrixText').textContent = `${brixMin}–${brixMax} °Brix · ${brixCategory(brixMin, brixMax)}`;
+  const span = BRIX_SCALE.max - BRIX_SCALE.min;
+  const rangeEl = $('dBrixRange');
+  rangeEl.style.left = `${((brixMin - BRIX_SCALE.min) / span) * 100}%`;
+  rangeEl.style.width = `${((brixMax - brixMin) / span) * 100}%`;
 }
 
 function openDetail(index) {
