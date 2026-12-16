@@ -5,8 +5,8 @@ Aplikasi web 3D interaktif berbasis **Three.js / WebGL** yang dirancang sebagai 
 ---
 
 ## Tautan Penting (Luaran Proyek)
-* **Live Demo Aplikasi:** `https://yummyhimmy.github.io/fp-grafkom`
-* **Video Demo (60–90 Detik):** `https://drive.google.com/drive/folders/1VJer9EJTSndE61TTm0d613X1tsVc8eLz?usp=sharing`
+* **Live Demo Aplikasi:** [Link](https://yummyhimmy.github.io/fp-grafkom/)
+* **Video Demo (60–90 Detik):** [Link](https://drive.google.com/drive/folders/1VJer9EJTSndE61TTm0d613X1tsVc8eLz?usp=sharing)
 
 ---
 
