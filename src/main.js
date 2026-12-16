@@ -102,9 +102,11 @@ function createLights(scene, isDetail = false) {
 
   if (isDetail) {
     // Soft cool rim light + warm bounce fill for studio-quality fruit inspection
-    const rim = new THREE.DirectionalLight(0xcbe5ff, 1.15);
+    const warnasiang = new THREE.Color('#cbe5ff');
+    const rim = new THREE.DirectionalLight(warnasiang, 1.15);
     rim.position.set(-4, 4, -5);
-    const fill = new THREE.DirectionalLight(0xffdfb8, 0.55);
+    const warnasore = new THREE.Color('#ffdfb8');
+    const fill = new THREE.DirectionalLight(warnasore, 0.55);
     fill.position.set(4, 1.5, 3);
     scene.add(rim, fill);
   }
