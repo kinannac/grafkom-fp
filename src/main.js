@@ -422,7 +422,8 @@ function closeDetail() {
   detailOpen = false;
   orbit.enabled = false;
   detailEl.hidden = true;
-  controls.lock();
+  if (touchMode) crosshair.hidden = false;
+  else controls.lock();
 }
 
 $('btnBack').addEventListener('click', closeDetail);
@@ -521,6 +522,7 @@ controls.addEventListener('unlock', () => {
 });
 
 renderer.domElement.addEventListener('click', () => {
+  if (touchMode) return;
   if (detailOpen) return;
   if (!controls.isLocked) {
     controls.lock();
@@ -549,7 +551,7 @@ function canStand(x, z) {
 }
 
 function updateMovement(dt) {
-  if (!controls.isLocked) return;
+  if (!controls.isLocked && !touchMode) return;
   const fwd = new THREE.Vector3();
   camera.getWorldDirection(fwd);
   fwd.y = 0;
@@ -557,12 +559,19 @@ function updateMovement(dt) {
   const right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0)).normalize();
 
   const move = new THREE.Vector3();
-  if (keys.KeyW) move.add(fwd);
-  if (keys.KeyS) move.sub(fwd);
-  if (keys.KeyD) move.add(right);
-  if (keys.KeyA) move.sub(right);
+  if (controls.isLocked) {
+    if (keys.KeyW) move.add(fwd);
+    if (keys.KeyS) move.sub(fwd);
+    if (keys.KeyD) move.add(right);
+    if (keys.KeyA) move.sub(right);
+  }
+  if (touchMode) {
+    move.addScaledVector(fwd, -joy.y);
+    move.addScaledVector(right, joy.x);
+  }
   if (move.lengthSq() === 0) return;
-  move.normalize().multiplyScalar(SPEED * dt);
+  const mag = Math.min(1, move.length()); // partial stick push = slower walk
+  move.normalize().multiplyScalar(SPEED * dt * mag);
 
   const p = camera.position;
   if (canStand(p.x + move.x, p.z)) p.x += move.x;
@@ -597,6 +606,173 @@ function updateHover(dt) {
   prompt.hidden = !show;
   if (show) prompt.textContent = `Klik untuk lihat ${VARIETIES[hovered.userData.variety].name}`;
 }
+
+// ---------- Touch Controls (floating joystick + drag look + tap to inspect) ----------
+let touchMode = false; // switched on by the first real touch, so hybrid laptops still work
+const joy = { x: 0, y: 0 }; // -1..1, y negative = pushed up
+const JOY_RADIUS = 60;
+const JOY_DEADZONE = 0.12;
+const LOOK_SENS = 0.0052;
+const TAP_MAX_MOVE = 10; // px
+const TAP_MAX_MS = 250;
+
+camera.rotation.order = 'YXZ'; // same order PointerLockControls uses
+
+const joyBase = document.createElement('div');
+Object.assign(joyBase.style, {
+  position: 'fixed',
+  width: `${JOY_RADIUS * 2}px`,
+  height: `${JOY_RADIUS * 2}px`,
+  borderRadius: '50%',
+  background: 'rgba(255,255,255,0.10)',
+  border: '2px solid rgba(255,255,255,0.40)',
+  transform: 'translate(-50%, -50%)',
+  opacity: '0',
+  transition: 'opacity 0.15s',
+  pointerEvents: 'none',
+  zIndex: '20',
+});
+const joyKnob = document.createElement('div');
+Object.assign(joyKnob.style, {
+  position: 'absolute',
+  left: '50%',
+  top: '50%',
+  width: '52px',
+  height: '52px',
+  marginLeft: '-26px',
+  marginTop: '-26px',
+  borderRadius: '50%',
+  background: 'rgba(255,255,255,0.35)',
+  border: '2px solid rgba(255,255,255,0.55)',
+  pointerEvents: 'none',
+});
+joyBase.appendChild(joyKnob);
+document.body.appendChild(joyBase);
+
+let moveId = null;
+let lookId = null;
+let joyOrigin = { x: 0, y: 0 };
+let lookLast = { x: 0, y: 0 };
+let lookMoved = 0;
+let lookStartTime = 0;
+
+const _ndc = new THREE.Vector2();
+function pickMelonAt(cx, cy) {
+  _ndc.set((cx / window.innerWidth) * 2 - 1, -(cy / window.innerHeight) * 2 + 1);
+  raycaster.far = 6;
+  raycaster.setFromCamera(_ndc, camera);
+  const hit = raycaster.intersectObjects(melonGroups, true)[0];
+  let g = hit ? hit.object : null;
+  while (g && g.userData.entryIndex === undefined) g = g.parent;
+  return g;
+}
+
+function resetJoystick() {
+  moveId = null;
+  joy.x = 0;
+  joy.y = 0;
+  joyKnob.style.transform = 'translate(0px, 0px)';
+  joyBase.style.opacity = '0';
+}
+
+function findTouch(list, id) {
+  for (const t of list) if (t.identifier === id) return t;
+  return null;
+}
+
+renderer.domElement.addEventListener(
+  'touchstart',
+  (e) => {
+    if (detailOpen) return; // let OrbitControls handle touches in the detail view
+    e.preventDefault();
+    if (!touchMode) {
+      touchMode = true;
+      hint.hidden = true;
+      crosshair.hidden = false;
+    }
+    for (const t of e.changedTouches) {
+      if (t.clientX < window.innerWidth * 0.5 && moveId === null) {
+        moveId = t.identifier;
+        joyOrigin = { x: t.clientX, y: t.clientY };
+        joyBase.style.left = `${t.clientX}px`;
+        joyBase.style.top = `${t.clientY}px`;
+        joyKnob.style.transform = 'translate(0px, 0px)';
+        joyBase.style.opacity = '1';
+      } else if (lookId === null) {
+        lookId = t.identifier;
+        lookLast = { x: t.clientX, y: t.clientY };
+        lookMoved = 0;
+        lookStartTime = performance.now();
+      }
+    }
+  },
+  { passive: false }
+);
+
+window.addEventListener(
+  'touchmove',
+  (e) => {
+    if (detailOpen) return;
+    const mt = moveId !== null ? findTouch(e.changedTouches, moveId) : null;
+    const lt = lookId !== null ? findTouch(e.changedTouches, lookId) : null;
+    if (!mt && !lt) return;
+    e.preventDefault();
+
+    if (mt) {
+      let dx = mt.clientX - joyOrigin.x;
+      let dy = mt.clientY - joyOrigin.y;
+      const len = Math.hypot(dx, dy);
+      if (len > JOY_RADIUS) {
+        dx = (dx / len) * JOY_RADIUS;
+        dy = (dy / len) * JOY_RADIUS;
+      }
+      joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+      const nx = dx / JOY_RADIUS;
+      const ny = dy / JOY_RADIUS;
+      const mag = Math.hypot(nx, ny);
+      if (mag < JOY_DEADZONE) {
+        joy.x = 0;
+        joy.y = 0;
+      } else {
+        joy.x = nx;
+        joy.y = ny;
+      }
+    }
+
+    if (lt) {
+      const dx = lt.clientX - lookLast.x;
+      const dy = lt.clientY - lookLast.y;
+      lookLast = { x: lt.clientX, y: lt.clientY };
+      lookMoved += Math.hypot(dx, dy);
+      camera.rotation.y -= dx * LOOK_SENS;
+      camera.rotation.x = THREE.MathUtils.clamp(
+        camera.rotation.x - dy * LOOK_SENS,
+        -Math.PI / 2 + 0.01,
+        Math.PI / 2 - 0.01
+      );
+    }
+  },
+  { passive: false }
+);
+
+function onTouchEnd(e) {
+  if (moveId !== null && findTouch(e.changedTouches, moveId)) resetJoystick();
+
+  const lt = lookId !== null ? findTouch(e.changedTouches, lookId) : null;
+  if (lt) {
+    lookId = null;
+    const isTap =
+      e.type === 'touchend' &&
+      lookMoved < TAP_MAX_MOVE &&
+      performance.now() - lookStartTime < TAP_MAX_MS;
+    if (isTap && !detailOpen && FEATURES.melonDetail) {
+      const g = pickMelonAt(lt.clientX, lt.clientY);
+      if (g) openDetail(g.userData.variety);
+    }
+  }
+}
+window.addEventListener('touchend', onTouchEnd);
+window.addEventListener('touchcancel', onTouchEnd);
 
 // ---------- Resize & Main Loop ----------
 addEventListener('resize', () => {
